@@ -13,3 +13,10 @@ CMakeCache.txt
 dependencies.lock
 
 managed_components/
+
+# Firmware files contain the Wi-Fi password: do not publish them
+*.bin
+
+# Python
+__pycache__/
+python_env/

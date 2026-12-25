@@ -1,56 +1,41 @@
-# HTTPS Delta OTA
+## Delta OTA
 
-Compressed Delta OTA Updates aims at enabling Over-the-Air firmware update with compressed delta binaries. Instead of the original binary to be hosted on the OTA update server, a patch file is hosted which is the difference between the base firmware and the new firmware in compressed form. This reduces the size of the file to be downloaded when performing OTA updates thus reducing the network usage. This also reduces the time taken to complete the OTA process.
+**Board:** Franzininho WiFi LAB01 (ESP32-S2)  
+**ESP-IDF:** builds with 6.1 and 5.5
 
-This example demonstrates OTA updates with compressed patch binary using `esp_delta_ota` component's APIs and tool.
+### How to use
 
-Compressed patch generated for the new firmware must be hosted on OTA update server. See [How to generate the patch](#creating-patch).
+1. Install the patch tool in the ESP-IDF terminal: `pip install -r tools/requirements.txt`. It is compiled during the installation: on Ubuntu, run `sudo apt install build-essential python3-dev` first; on Windows, install the Microsoft C++ Build Tools.
+2. Run `idf.py menuconfig`. Set your network in *Example Connection Configuration* and the update address in *Component config > Delta OTA Configuration*: `http://YOUR_PC_IP:8070/patch.bin`.
+3. Run `idf.py build flash monitor`. The LED on GPIO21 blinks.
+4. Copy `build/https_delta_ota.bin` to `base.bin`. This is the firmware running on the board.
+5. In `menuconfig`, change *Component config > Blink Component > LED GPIO* to 33 and run only `idf.py build`.
+6. Create the patch:
 
-This patch will be downloaded and then applied on the current running firmware on device. The new firmware after applying the patch will be written in a new partition.
+   ```bash
+   python tools/esp_delta_ota_patch_gen.py create_patch --chip esp32s2 --base_binary base.bin --new_binary build/https_delta_ota.bin --patch_file_name build/patch.bin
+   ```
 
-## ESP Delta OTA Abstraction Layer
+7. In another terminal, inside this folder, run `python3 -m http.server 8070 --directory build` (on Windows, use `python`).
+8. Press the BOOT button. The board downloads the patch and restarts. The LED on GPIO33 blinks.
 
-This example uses `esp_delta_ota` component hosted at [idf-extra-components/esp_delta_ota](https://github.com/espressif/idf-extra-components/blob/master/esp_delta_ota) and available though the [IDF component manager](https://components.espressif.com/component/espressif/esp_delta_ota).
+If the update does not start, see [Local Update Server](../README.md#local-update-server). Using another board? See [Using Another Board](../README.md#using-another-board).
 
-Please refer to its documentation [here](https://github.com/espressif/idf-extra-components/blob/master/esp_delta_ota/README.md) for more details.
+When switching ESP-IDF versions, delete the `build` folder and the `sdkconfig` and `dependencies.lock` files before building. The board settings are restored from `sdkconfig.defaults`.
 
+### About
 
-## How to use the example
+This example downloads only the difference between two firmwares, which is much smaller than the full image. The board applies the patch to the current firmware and writes the result to the free OTA partition.
 
-### Configure the project
-Open the project configuration menu(`idf.py menuconfig`)
+The patch only works on a board running exactly the firmware used as `base.bin`. Keep a copy of each firmware you flash.
 
-In the `Example Connection Configuration` menu:
-* Choose the network interface in the `Connect using` option based on your board. Currently both Wi-Fi and Ethernet are supported
-* If the Wi-Fi interface is used, provide the Wi-Fi SSID and password of the AP you wish to connect to
-* If using the Ethernet interface, set the PHY model under `Ethernet PHY Device` option, e.g. `IP101`
+It uses the [esp_delta_ota](https://components.espressif.com/components/espressif/esp_delta_ota) component.
 
-In the `Components ---> Delta OTA Configuration` menu:
-* Set the URL of the firmware to download in the `Firmware Upgrade URL` option. The format should be `https://<host-ip-address>:<host-port>/<firmware-image-filename>`, e.g. `https://192.168.2.106:8070/hello_world.bin`
+This code is part of the course "Academia ESP32 Profissional" by Fábio Souza
+The course is available on https://cursos.embarcados.com.br/cursos/academia-esp32-profissional/
 
-### Build and Flash example
+This example code Creative Commons Attribution 4.0 International License. When using the code, you must keep the above copyright notice, this list of conditions and the following disclaimer in the source code. (http://creativecommons.org/licenses/by/4.0/)
 
-```
-idf.py build flash
-```
-
-### Creating Patch
-
-Now we will consider this firmware as the base firmware which we will flash into the device. We need a new firmware to which we want to upgrade to. You can try building the `hello_world` example present in ESP-IDF.
-We need to create a patch file for this new firmware.
-
-Install required packages:
-```
-$ cd images
-$ ./setup
-```
-
-To create a patch file, use the [python tool](./tools/esp_delta_ota_patch_gen.py)
-```
-$./run --chip <target> --base_binary <base_binary> --new_binary <new_binary> --patch_file_name <patch_file_name>
-```
-
-This will generate the patch file for the new binary which needs to be hosted on the OTA update server.
-
-> **_NOTE:_** Make sure that the firmware present in the device is used as `base_binary` while creating the patch file. For this purpose, user should keep backup of the firmware running in the device as it is required for creating the patch file.
-
+    Author: Vinicius Silva <silva.viniciusr@gmail.com>
+    This code is for teaching purposes only.
+    No warranty of any kind is provided.

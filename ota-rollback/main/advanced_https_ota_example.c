@@ -35,16 +35,19 @@
 #endif
 
 // Define the GPIO pin for the button and LED
-#define GPIO_LED_PIN 21     // LED pin, GPIO33
+#define GPIO_LED_PIN 21    // LED pin, GPIO21
 #define GPIO_BUTTON_PIN 0  // Button pin, GPIO0
 #define DEBOUNCE_DELAY_MS 200  // Debounce time to avoid bouncing on the button
+
+// Avoids a second OTA while the first one is running
+static volatile bool ota_running = false;
 
 static const char *TAG = "advanced_https_ota_example";
 extern const uint8_t server_cert_pem_start[] asm("_binary_ca_cert_pem_start");
 extern const uint8_t server_cert_pem_end[] asm("_binary_ca_cert_pem_end");
 
 // Function for debouncing the button
-bool is_button_pressed()
+bool is_button_pressed(void)
 {
     static uint32_t last_press_time = 0;
     uint32_t current_time = xTaskGetTickCount() * portTICK_PERIOD_MS;
@@ -180,6 +183,7 @@ void advanced_ota_example_task(void *pvParameter)
     esp_err_t err = esp_https_ota_begin(&ota_config, &https_ota_handle);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "ESP HTTPS OTA Begin failed");
+        ota_running = false;
         vTaskDelete(NULL);
     }
 
@@ -219,6 +223,7 @@ void advanced_ota_example_task(void *pvParameter)
                 ESP_LOGE(TAG, "Image validation failed, image is corrupted");
             }
             ESP_LOGE(TAG, "ESP_HTTPS_OTA upgrade failed 0x%x", ota_finish_err);
+            ota_running = false;
             vTaskDelete(NULL);
         }
     }
@@ -226,6 +231,7 @@ void advanced_ota_example_task(void *pvParameter)
 ota_end:
     esp_https_ota_abort(https_ota_handle);
     ESP_LOGE(TAG, "ESP_HTTPS_OTA upgrade failed");
+    ota_running = false;
     vTaskDelete(NULL);
 }
 
@@ -243,6 +249,20 @@ void blink_led_task(void *pvParameter)
         vTaskDelay(1000 / portTICK_PERIOD_MS); // Wait for 1 second
     }
 }
+
+#ifdef CONFIG_EXAMPLE_CONFIRM_FIRMWARE
+// Confirm the new firmware after an OTA. Without this, the bootloader goes back
+// to the previous firmware in the next reset.
+static void confirm_firmware(void)
+{
+    esp_ota_img_states_t state;
+    if (esp_ota_get_state_partition(esp_ota_get_running_partition(), &state) == ESP_OK &&
+        state == ESP_OTA_IMG_PENDING_VERIFY) {
+        ESP_ERROR_CHECK(esp_ota_mark_app_valid_cancel_rollback());
+        ESP_LOGI(TAG, "New firmware confirmed. Rollback canceled.");
+    }
+}
+#endif
 
 // Main function (entry point)
 void app_main(void)
@@ -272,16 +292,13 @@ void app_main(void)
     }
 
     ESP_LOGI(TAG, "Running partition information:");
-    ESP_LOGI(TAG, "  Type: %d", running_partition->type);  // %d para o tipo enumerado
-    ESP_LOGI(TAG, "  Subtype: %d", running_partition->subtype);  // %d para o subtipo enumerado
-    ESP_LOGI(TAG, "  Address: %li", running_partition->address);  // %08x para hexadecimal
-    ESP_LOGI(TAG, "  Size: %libytes", running_partition->size);  // %08x para hexadecimal
+    ESP_LOGI(TAG, "  Type: %d", running_partition->type);
+    ESP_LOGI(TAG, "  Subtype: %d", running_partition->subtype);
+    ESP_LOGI(TAG, "  Address: 0x%08" PRIx32, running_partition->address);
+    ESP_LOGI(TAG, "  Size: %" PRIu32 " bytes", running_partition->size);
     ESP_LOGI(TAG, "  Label: %s", running_partition->label);
     ESP_LOGI(TAG, "  Encrypted: %s", running_partition->encrypted ? "true" : "false");
     ESP_LOGI(TAG, "  Read-only: %s", running_partition->readonly ? "true" : "false");
-
-
-
 
     // Initialize NVS (Non-Volatile Storage)
     esp_err_t err = nvs_flash_init();
@@ -301,13 +318,19 @@ void app_main(void)
 
     // Connect to Wi-Fi or Ethernet (based on configuration)
     ESP_ERROR_CHECK(example_connect());
+
+#ifdef CONFIG_EXAMPLE_CONFIRM_FIRMWARE
+    // The network works, so a next OTA is possible: confirm this firmware
+    confirm_firmware();
+#endif
     
     // Create LED blink task
     xTaskCreate(&blink_led_task, "blink_led_task", 2048, NULL, 5, NULL);
 
     // Main loop to check button press and start OTA
     while (1) {
-        if (is_button_pressed()) {
+        if (is_button_pressed() && !ota_running) {
+            ota_running = true;
             ESP_LOGI(TAG, "Button pressed! Starting OTA...");
             // Create OTA task when button is pressed
             xTaskCreate(&advanced_ota_example_task, "advanced_ota_example_task", 8192, NULL, 5, NULL);

@@ -35,16 +35,19 @@
 #endif
 
 // Define the GPIO pin for the button and LED
-#define GPIO_LED_PIN 33     // LED pin, GPIO33
+#define GPIO_LED_PIN 33    // LED pin, GPIO33
 #define GPIO_BUTTON_PIN 0  // Button pin, GPIO0
 #define DEBOUNCE_DELAY_MS 200  // Debounce time to avoid bouncing on the button
+
+// Avoids a second OTA while the first one is running
+static volatile bool ota_running = false;
 
 static const char *TAG = "advanced_https_ota_example";
 extern const uint8_t server_cert_pem_start[] asm("_binary_ca_cert_pem_start");
 extern const uint8_t server_cert_pem_end[] asm("_binary_ca_cert_pem_end");
 
 // Function for debouncing the button
-bool is_button_pressed()
+bool is_button_pressed(void)
 {
     static uint32_t last_press_time = 0;
     uint32_t current_time = xTaskGetTickCount() * portTICK_PERIOD_MS;
@@ -180,6 +183,7 @@ void advanced_ota_example_task(void *pvParameter)
     esp_err_t err = esp_https_ota_begin(&ota_config, &https_ota_handle);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "ESP HTTPS OTA Begin failed");
+        ota_running = false;
         vTaskDelete(NULL);
     }
 
@@ -219,6 +223,7 @@ void advanced_ota_example_task(void *pvParameter)
                 ESP_LOGE(TAG, "Image validation failed, image is corrupted");
             }
             ESP_LOGE(TAG, "ESP_HTTPS_OTA upgrade failed 0x%x", ota_finish_err);
+            ota_running = false;
             vTaskDelete(NULL);
         }
     }
@@ -226,6 +231,7 @@ void advanced_ota_example_task(void *pvParameter)
 ota_end:
     esp_https_ota_abort(https_ota_handle);
     ESP_LOGE(TAG, "ESP_HTTPS_OTA upgrade failed");
+    ota_running = false;
     vTaskDelete(NULL);
 }
 
@@ -295,7 +301,8 @@ void app_main(void)
 
     // Main loop to check button press and start OTA
     while (1) {
-        if (is_button_pressed()) {
+        if (is_button_pressed() && !ota_running) {
+            ota_running = true;
             ESP_LOGI(TAG, "Button pressed! Starting OTA...");
             // Create OTA task when button is pressed
             xTaskCreate(&advanced_ota_example_task, "advanced_ota_example_task", 8192, NULL, 5, NULL);

@@ -2,9 +2,9 @@ menu "Delta OTA Configuration"
 
     config DOTA_FIRMWARE_UPG_URL
         string "Firmware Upgrade URL"
-        default "https://raw.githubusercontent.com/FBSeletronica/ESP-IDF_OTA/main/delta-ota/images/https_delta_ota_patch.bin"
+        default "http://192.168.0.10:8070/patch.bin"
         help
-            URL of server which hosts the firmware image.
+            URL of server which hosts the patch file.
 
     config DOTA_SKIP_COMMON_NAME_CHECK
         bool "Skip server certificate CN fieldcheck"
