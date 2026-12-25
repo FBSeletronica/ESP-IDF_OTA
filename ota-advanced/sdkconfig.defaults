@@ -1,4 +1,9 @@
-# Default sdkconfig parameters to use the OTA
-# partition table layout, with a 4MB flash size
+CONFIG_IDF_TARGET="esp32s2"
+CONFIG_ESP_CONSOLE_USB_CDC=y
+
+# Two OTA partitions on a 4 MB flash
 CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
-CONFIG_PARTITION_TABLE_TWO_OTA=y
+CONFIG_PARTITION_TABLE_TWO_OTA_LARGE=y
+
+# Allow http:// URLs, only for tests on the local network. Use https:// in products
+CONFIG_ESP_HTTPS_OTA_ALLOW_HTTP=y

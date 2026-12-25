@@ -38,7 +38,7 @@
 #define DIGEST_SIZE 32
 static uint32_t esp_delta_ota_magic = 0xfccdde10;
 
-static bool start_ota = false;
+static volatile bool start_ota = false;
 
 static const char *TAG = "delta_ota_task";
 

@@ -31,7 +31,7 @@
 
 // Define the GPIO pin for the button and LED
 #define GPIO_BUTTON_PIN 0  // Button pin, GPIO0
-#define GPIO_LED_PIN 21     // LED pin, GPIO33
+#define GPIO_LED_PIN 21    // LED pin, GPIO21
 
 static const char *TAG = "simple_ota_example";
 extern const uint8_t server_cert_pem_start[] asm("_binary_ca_cert_pem_start");
@@ -84,8 +84,7 @@ void simple_ota_example_task(void *pvParameter)
         .cert_pem = (char *)server_cert_pem_start,
 #endif
         .keep_alive_enable = true,
-
-};
+    };
 
     esp_https_ota_config_t ota_config = {
         .bulk_flash_erase = true,

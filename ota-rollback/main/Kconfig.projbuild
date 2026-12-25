@@ -2,7 +2,7 @@ menu "Example Configuration"
 
     config EXAMPLE_FIRMWARE_UPGRADE_URL
         string "Firmware Upgrade URL"
-        default "https://192.168.2.106:8070/hello_world.bin"
+        default "http://192.168.0.10:8070/ota-rollback.bin"
         help
             URL of server which hosts the firmware image.
 
@@ -47,4 +47,11 @@ menu "Example Configuration"
             Enable trusted root certificate bundle. This approach allows to have
             OTA updates functional with any public server without requirement
             to explicitly add its server certificate.
+
+    config EXAMPLE_CONFIRM_FIRMWARE
+        bool "Confirm the new firmware after connecting to the network"
+        default y
+        help
+            Disable it to see the rollback: the board goes back to the previous
+            firmware in the first reset after the OTA.
 endmenu
